@@ -338,12 +338,37 @@
 
   .hidden{display:none!important;}
   canvas{display:none;}
+
+  /* ============================ CHRISTMAS THEME (optional, Admin > Main screen effects) ============================ */
+  #xmas-back,#xmas-front{position:absolute;inset:0;pointer-events:none;display:none;overflow:hidden;}
+  #attract.xmas #xmas-back,#attract.xmas #xmas-front{display:block;}
+  #xmas-back{z-index:0;background:linear-gradient(180deg,#cde4f5 0%,#e7f2fb 50%,#ffffff 100%);}
+  #xmas-front{z-index:2;}
+  #attract.xmas > *:not(#xmas-back):not(#xmas-front){z-index:1;}
+  #attract.xmas .halo{display:none;}
+  #xmas-snow{display:block;position:absolute;inset:0;width:100%;height:100%;}
+  #xmas-decor{position:absolute;inset:0;}
+  #xmas-decor svg{position:absolute;display:block;overflow:visible;}
+  #xmas-decor .xm-left{left:2.5vw;bottom:4vh;height:44vh;}
+  #xmas-decor .xm-right{right:2.5vw;bottom:4vh;height:36vh;}
+  #xmas-decor .xm-ground{left:0;bottom:0;width:100%;height:11vh;}
+  /* in the live-camera layout the camera square owns the left side, so tuck the decorations in smaller */
+  #attract.live-mode #xmas-decor .xm-left{display:none;}
+  #attract.live-mode #xmas-decor .xm-right{right:1.5vw;bottom:6.5vh;height:26vh;}
+  .xm-tw{animation:xmTw 1.7s ease-in-out infinite;}
+  @keyframes xmTw{0%,100%{opacity:.25}50%{opacity:1}}
+  #santa{position:absolute;left:0;top:5vh;width:clamp(260px,36vw,560px);visibility:hidden;will-change:transform;}
+  #santa .santa-flip{width:100%;}
+  #santa svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 6px 8px rgba(40,70,110,.25));}
 </style>
 </head>
 <body>
 
 <!-- ================= ATTRACT ================= -->
 <section id="attract" class="screen active">
+  <!-- optional Christmas effects (snow canvas + decorations behind the content, Santa flies over it) -->
+  <div id="xmas-back"><canvas id="xmas-snow"></canvas><div id="xmas-decor"></div></div>
+  <div id="xmas-front"><div id="santa"><div class="santa-flip"></div></div></div>
   <div class="halo"></div>
   <div class="attract-hero" id="attract-hero">
     <div class="mark brand" id="hero-fotobooth">fotobooth<span class="dot">.</span></div>
@@ -543,6 +568,15 @@
       </div>
 
       <div class="field full">
+        <label>Main screen effects</label>
+        <div class="seg" id="seg-theme">
+          <button data-theme="classic" class="seg-btn">Classic</button>
+          <button data-theme="christmas" class="seg-btn">Christmas</button>
+        </div>
+        <div class="admin-note"><strong>Classic</strong> is the original clean white start screen. <strong>Christmas</strong> adds continuous falling snow, a decorated tree and presents on the sides, and Santa's sleigh flying across the top every so often. It works with both start screen styles and only affects the main screen.</div>
+      </div>
+
+      <div class="field full">
         <label>Start screen style</label>
         <div class="seg" id="seg-startmode">
           <button data-startmode="tap" class="seg-btn">Tap to start</button>
@@ -627,6 +661,7 @@
         <select id="f-dither">
           <option value="floyd">Floyd–Steinberg (photo)</option>
           <option value="atkinson">Atkinson (crisp)</option>
+          <option value="jjn">Jarvis-Judice-Ninke (smoothest)</option>
           <option value="threshold">Hard threshold (graphic)</option>
         </select>
       </div>
@@ -709,6 +744,7 @@ const state = {
   eventName: '',       // typed event name text — alternative to eventLogo, same header slot
   headerMode: 'logo',  // 'logo' (use eventLogo image) | 'name' (use typed eventName text)
   thanksText: 'Thanks for popping in',   // editable footer line on the receipt
+  theme: 'classic',          // 'classic' | 'christmas' (main-screen effects)
   startMode: 'tap',          // 'tap' (big Tap to Start) | 'live' (live camera square + Start button)
   attractMode: 'fotobooth',  // 'fotobooth' | 'brand' (their brand as hero) | 'stacked' (their brand + fotobooth)
   brandType: 'image', // 'image' | 'text' — how the collaborator brand is shown on the attract screen
@@ -743,7 +779,7 @@ const state = {
    Settings + daily analytics survive reloads/power cycles on the tablet.
    Wrapped in try/catch so the kiosk still runs if storage is unavailable. */
 const STORE_KEY='fotobooth.kiosk.v1';
-const PERSIST_FIELDS=['photos','qrUrl','qrCaption','countdown','copies','eventLogo','eventName','headerMode','thanksText','startMode','attractMode','brandType','brandImg','brandText','shareMode','galleryEnabled','galleryEvent','galleryUploadUrl','galleryBaseUrl','cameraId','bright','contrast','qr','dither','printPrep','printMode','printerIP','printerPort','pin'];
+const PERSIST_FIELDS=['photos','qrUrl','qrCaption','countdown','copies','eventLogo','eventName','headerMode','thanksText','theme','startMode','attractMode','brandType','brandImg','brandText','shareMode','galleryEnabled','galleryEvent','galleryUploadUrl','galleryBaseUrl','cameraId','bright','contrast','qr','dither','printPrep','printMode','printerIP','printerPort','pin'];
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function saveState(){
   try{
@@ -783,9 +819,9 @@ function camConstraints(useSaved){
   // stream if the id half-matches. A plain deviceId is a hint the browser can honor
   // or fall back from. When useSaved is false, just ask for the front camera.
   if(useSaved && state.cameraId){
-    return { video:{ deviceId: state.cameraId, width:{ideal:1280}, height:{ideal:1280} }, audio:false };
+    return { video:{ deviceId: state.cameraId, width:{ideal:1920}, height:{ideal:1920} }, audio:false };
   }
-  return { video:{ facingMode:'user', width:{ideal:1280}, height:{ideal:1280} }, audio:false };
+  return { video:{ facingMode:'user', width:{ideal:1920}, height:{ideal:1920} }, audio:false };
 }
 async function startCam(){
   if(stream && stream.active) return true;
@@ -982,6 +1018,12 @@ function ditherImageData(img){
   }else{
     const diffusion = mode==='atkinson'
       ? [[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]]
+      : mode==='jjn'
+      // Jarvis-Judice-Ninke: spreads the rounding error across 12 neighbours over 2 rows
+      // instead of Floyd-Steinberg's 4 over 1 — slightly smoother gradients (skies,
+      // out-of-focus backgrounds), at a small extra cost per photo.
+      ? [[1,0,7/48],[2,0,5/48],[-2,1,3/48],[-1,1,5/48],[0,1,7/48],[1,1,5/48],[2,1,3/48],
+         [-2,2,1/48],[-1,2,3/48],[0,2,5/48],[1,2,3/48],[2,2,1/48]]
       : [[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]]; // floyd
     // serpentine scan (alternate direction each row) — stops the error always drifting the
     // same way, which is what produces the "wormy" diagonal streaks in flat areas
@@ -1740,7 +1782,219 @@ function refreshAttract(){
   }
   if(mode!=='stacked'){ fb.style.fontSize=''; fb.style.marginTop=''; }
   syncStartLayout();
+  syncTheme();
 }
+
+/* ---------- optional Christmas theme: falling snow, tree + presents, Santa fly-by ---------- */
+const XM={flakes:[],w:0,h:0,dpr:1,raf:0,tmr:0,last:0,nextSanta:0,flying:false,dir:1,built:false,wasVisible:false,bob:null};
+function xmStar(cx,cy,R,r,fill){
+  let p=''; for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rad=i%2?r:R; p+=(cx+Math.cos(a)*rad).toFixed(1)+','+(cy+Math.sin(a)*rad).toFixed(1)+' '; }
+  return `<polygon points="${p}" fill="${fill}"/>`;
+}
+function xmTree(x,y,s,P){
+  let o=`<g transform="translate(${x},${y}) scale(${s})" stroke-linecap="round" stroke-linejoin="round">`;
+  o+=`<rect x="88" y="236" width="24" height="38" rx="3" fill="#7a4a28"/>`;
+  const tiers=[
+    ['M100 96 L8 248 Q100 266 192 248 Z','#1a6641','M100 96 L100 257 Q146 260 192 248 Z','M8 248 Q100 266 192 248'],
+    ['M100 54 L28 170 Q100 186 172 170 Z','#207f4e','M100 54 L100 179 Q136 182 172 170 Z','M28 170 Q100 186 172 170'],
+    ['M100 14 L48 108 Q100 122 152 108 Z','#27995a','M100 14 L100 117 Q126 120 152 108 Z','M48 108 Q100 122 152 108']
+  ];
+  tiers.forEach(t=>{
+    o+=`<path d="${t[0]}" fill="${t[1]}"/><path d="${t[2]}" fill="#000" opacity=".12"/>`;
+    o+=`<path d="${t[3]}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="13 7"/>`;
+  });
+  o+=`<g fill="none" stroke="#f4c542" stroke-width="3.5"><path d="M22 224 Q100 250 178 224"/><path d="M42 150 Q100 172 158 150"/><path d="M62 92 Q100 108 138 92"/></g>`;
+  const orn=[[38,236],[61,241],[100,244],[139,241],[162,236],[71,166],[100,169],[129,166],[85,106],[115,106]];
+  orn.forEach((p,i)=>{
+    const c=P.orn[i%P.orn.length], r=i<5?6.5:(i<8?5.8:5);
+    o+=`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}"/><circle cx="${p[0]-r*.3}" cy="${p[1]-r*.35}" r="${r*.28}" fill="#fff" opacity=".7"/>`;
+  });
+  const lights=[[60,200],[140,200],[30,236],[170,236],[100,214],[80,130],[120,130],[55,160],[145,160],[82,70],[118,70],[100,40]];
+  lights.forEach((p,i)=>{
+    o+=`<circle class="xm-tw" style="animation-delay:${((i*.37)%1.7).toFixed(2)}s" cx="${p[0]}" cy="${p[1]}" r="3" fill="${P.lights[i%P.lights.length]}"/>`;
+  });
+  o+=`<circle class="xm-tw" cx="100" cy="12" r="24" fill="#ffe27a" opacity=".4"/>`+xmStar(100,12,17,7.5,'#ffd23f');
+  return o+'</g>';
+}
+function xmPresent(x,base,w,h,body,rib){
+  const top=base-h;
+  return `<g>
+    <rect x="${x}" y="${top}" width="${w}" height="${h}" rx="3" fill="${body}"/>
+    <rect x="${x+w/2-5}" y="${top}" width="10" height="${h}" fill="${rib}"/>
+    <rect x="${x-3}" y="${top-10}" width="${w+6}" height="12" rx="3" fill="${body}"/>
+    <rect x="${x-3}" y="${top-10}" width="${w+6}" height="12" rx="3" fill="#fff" opacity=".18"/>
+    <rect x="${x+w/2-5}" y="${top-10}" width="10" height="12" fill="${rib}"/>
+    <ellipse cx="${x+w/2-9}" cy="${top-17}" rx="10" ry="6.5" transform="rotate(-24 ${x+w/2-9} ${top-17})" fill="none" stroke="${rib}" stroke-width="5"/>
+    <ellipse cx="${x+w/2+9}" cy="${top-17}" rx="10" ry="6.5" transform="rotate(24 ${x+w/2+9} ${top-17})" fill="none" stroke="${rib}" stroke-width="5"/>
+    <circle cx="${x+w/2}" cy="${top-14}" r="5" fill="${rib}"/>
+  </g>`;
+}
+function xmReindeer(x,y,s,lead){
+  return `<g transform="translate(${x},${y}) scale(${s})" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#7a4b27" stroke-width="7" fill="none"><path d="M26 12 L54 30"/><path d="M16 14 L40 36"/><path d="M-26 12 L-56 24"/><path d="M-16 14 L-40 36"/></g>
+    <ellipse cx="-41" cy="-8" rx="7" ry="5" fill="#fff"/>
+    <ellipse cx="0" cy="0" rx="42" ry="19" fill="#9a6232"/>
+    <ellipse cx="2" cy="9" rx="30" ry="8" fill="#d2a874" opacity=".7"/>
+    <path d="M24 -10 L48 -38 L62 -28 L42 6 Z" fill="#9a6232"/>
+    <path d="M30 -8 L46 4" stroke="#c4262e" stroke-width="6"/>
+    <ellipse cx="66" cy="-34" rx="15" ry="9.5" fill="#9a6232" transform="rotate(18 66 -34)"/>
+    <ellipse cx="78" cy="-29" rx="7" ry="5.5" fill="#d2a874"/>
+    ${lead?'<circle class="xm-tw" cx="83" cy="-29" r="10" fill="#ff3b3b" opacity=".45"/>':''}
+    <circle cx="83" cy="-29" r="4.6" fill="${lead?'#ff2d2d':'#3a2414'}"/>
+    <circle cx="68" cy="-37" r="1.9" fill="#1b1008"/>
+    <ellipse cx="55" cy="-44" rx="4" ry="8" fill="#7a4b27" transform="rotate(-25 55 -44)"/>
+    <g stroke="#5e3a1c" stroke-width="3.2" fill="none"><path d="M62 -42 L58 -66 M58 -66 L48 -72 M59 -55 L70 -63 M64 -43 L72 -62 M72 -62 L82 -66"/></g>
+  </g>`;
+}
+function xmSantaSVG(){
+  return `<svg viewBox="0 0 600 190" xmlns="http://www.w3.org/2000/svg">
+    <g fill="#ffd23f"><g class="xm-tw">${xmStar(14,84,7,2.6,'#ffd23f')}</g><g class="xm-tw" style="animation-delay:.5s">${xmStar(26,122,5,2,'#fff')}</g><g class="xm-tw" style="animation-delay:1s">${xmStar(8,150,4.5,1.8,'#ffd23f')}</g></g>
+    <path d="M222 118 Q290 122 350 136" stroke="#5a3a1e" stroke-width="2.2" fill="none"/>
+    <path d="M222 112 Q360 100 490 128" stroke="#5a3a1e" stroke-width="2.2" fill="none"/>
+    ${xmReindeer(380,138,.95,false)}${xmReindeer(520,130,1,true)}
+    <g transform="translate(40,52)" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="22" y="0" width="13" height="16" rx="2" fill="#2f8fe0" transform="rotate(-12 28 8)"/>
+      <rect x="35" y="3" width="12" height="13" rx="2" fill="#f2c230" transform="rotate(10 41 9)"/>
+      <path d="M14 56 Q0 24 31 14 Q62 24 50 56 Z" fill="#a8743b"/>
+      <path d="M24 18 Q31 8 40 18" stroke="#e8c24a" stroke-width="3" fill="none"/>
+      <ellipse cx="108" cy="46" rx="25" ry="28" fill="#d62b32"/>
+      <path d="M126 40 Q150 36 166 48" stroke="#d62b32" stroke-width="12" fill="none"/>
+      <circle cx="168" cy="48" r="6.5" fill="#fff"/>
+      <circle cx="112" cy="14" r="15" fill="#f7cba3"/>
+      <circle cx="121" cy="19" r="3.4" fill="#f08a8a" opacity=".7"/>
+      <path d="M97 15 Q98 44 114 44 Q129 42 129 22 Q113 30 97 15 Z" fill="#fff"/>
+      <circle cx="119" cy="10" r="1.9" fill="#222"/>
+      <circle cx="126" cy="15" r="2.9" fill="#e8806a"/>
+      <path d="M113 21 Q121 26 130 20 Q123 16 113 21 Z" fill="#fff"/>
+      <path d="M96 7 Q100 -16 120 -12 Q131 -8 129 7 Z" fill="#d62b32"/>
+      <path d="M101 -4 Q82 -8 78 10" stroke="#d62b32" stroke-width="9" fill="none"/>
+      <rect x="93" y="2" width="39" height="10" rx="5" fill="#fff"/>
+      <circle cx="78" cy="12" r="6.2" fill="#fff"/>
+      <path d="M4 70 L4 50 Q4 44 12 44 L150 44 Q174 44 176 64 Q172 86 140 88 L28 88 Q4 88 4 70 Z" fill="#c4262e"/>
+      <path d="M8 62 L170 62" stroke="#f2c230" stroke-width="4"/>
+      <path d="M152 44 Q184 44 182 26" stroke="#f2c230" stroke-width="5" fill="none"/>
+      <path d="M40 88 L40 112 M120 88 L120 112" stroke="#e0b030" stroke-width="4"/>
+      <path d="M-6 112 L170 112 Q198 112 194 84" stroke="#e0b030" stroke-width="5" fill="none"/>
+    </g>
+  </svg>`;
+}
+function xmBuild(){
+  if(XM.built) return; XM.built=true;
+  const left=`<svg class="xm-left" viewBox="0 0 430 300" xmlns="http://www.w3.org/2000/svg">
+    ${xmTree(0,12,1,{orn:['#e63946','#ffd23f','#4cc9f0','#f78fb3'],lights:['#ff4d4d','#ffd84d','#4dc3ff','#ff7ad9']})}
+    ${xmPresent(206,288,78,60,'#d62b32','#f2c230')}
+    ${xmPresent(222,219,40,30,'#2a9d5c','#fff')}
+    ${xmPresent(294,288,58,46,'#2f7fd6','#e8e8f0')}
+    ${xmPresent(360,288,60,76,'#8e44ad','#f7b4d6')}
+  </svg>`;
+  const right=`<svg class="xm-right" viewBox="0 0 360 250" xmlns="http://www.w3.org/2000/svg">
+    ${xmPresent(8,246,72,54,'#f2c230','#d62b32')}
+    ${xmPresent(88,246,52,40,'#d62b32','#fff')}
+    ${xmTree(164,14,.85,{orn:['#4cc9f0','#e63946','#ffd23f','#c77dff'],lights:['#ffd84d','#ff6b6b','#6be3ff','#9dff7a']})}
+  </svg>`;
+  const ground=`<svg class="xm-ground" viewBox="0 0 1000 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0 34 Q90 8 190 30 T380 26 T560 34 T740 24 T920 32 T1000 26 L1000 100 L0 100 Z" fill="#cfe2f1"/>
+    <path d="M0 46 Q100 22 200 42 T400 40 T600 46 T800 38 T1000 42 L1000 100 L0 100 Z" fill="#ffffff"/>
+  </svg>`;
+  $('#xmas-decor').innerHTML=left+right+ground;
+  const flip=$('#santa .santa-flip'); flip.innerHTML=xmSantaSVG();
+  // gentle bob while flying (Web Animations API, so it works even if the device has "reduce motion" on)
+  XM.bob=flip.querySelector('svg').animate([{transform:'translateY(0) rotate(-1.6deg)'},{transform:'translateY(-16px) rotate(1.6deg)'}],{duration:1500,iterations:Infinity,direction:'alternate',easing:'ease-in-out'});
+}
+function xmFlake(randY){
+  const z=Math.random();
+  return {x:Math.random()*XM.w, y:randY?Math.random()*XM.h:-12-Math.random()*60, z,
+          r:1.5+z*z*4.4+Math.random()*.8, vy:24+z*72+Math.random()*14, ph:Math.random()*6.28,
+          amp:8+z*26, sp:.5+Math.random()*.8, rot:Math.random()*6.28, vr:(Math.random()-.5)*.9, star:z>.82};
+}
+function xmSize(){
+  const c=$('#xmas-snow'); if(!c) return;
+  const r=c.getBoundingClientRect(); if(!r.width||!r.height) return;
+  XM.dpr=Math.min(window.devicePixelRatio||1,1.5);
+  XM.w=Math.round(r.width); XM.h=Math.round(r.height);
+  c.width=Math.round(XM.w*XM.dpr); c.height=Math.round(XM.h*XM.dpr);
+  const n=Math.round(Math.min(170,Math.max(70,XM.w*XM.h/8500)));
+  while(XM.flakes.length<n) XM.flakes.push(xmFlake(true));
+  XM.flakes.length=n;
+}
+function xmDraw(t,dt){
+  const c=$('#xmas-snow'), g=c.getContext('2d');
+  g.setTransform(XM.dpr,0,0,XM.dpr,0,0); g.clearRect(0,0,XM.w,XM.h);
+  for(const f of XM.flakes){
+    f.y+=f.vy*dt; f.x+=5*dt; f.rot+=f.vr*dt;
+    if(f.y>XM.h+12){ Object.assign(f,xmFlake(false)); }
+    if(f.x>XM.w+30) f.x=-30;
+    const x=f.x+Math.sin(t*f.sp+f.ph)*f.amp, y=f.y;
+    if(f.star){
+      g.lineCap='round';
+      for(const pass of [0,1]){
+        g.strokeStyle=pass?'rgba(255,255,255,.98)':'rgba(70,120,180,.30)'; g.lineWidth=pass?1.6:3.4;
+        g.beginPath();
+        for(let k=0;k<3;k++){ const a=f.rot+k*Math.PI/3, dx=Math.cos(a)*f.r*1.7, dy=Math.sin(a)*f.r*1.7; g.moveTo(x-dx,y-dy); g.lineTo(x+dx,y+dy); }
+        g.stroke();
+      }
+    }else{
+      g.fillStyle='rgba(70,120,180,.26)'; g.beginPath(); g.arc(x,y,f.r+1.3,0,6.2832); g.fill();
+      g.fillStyle='rgba(255,255,255,.98)'; g.beginPath(); g.arc(x,y,f.r,0,6.2832); g.fill();
+    }
+  }
+}
+function xmVisible(){
+  return state.theme==='christmas' && !document.hidden &&
+         $('#attract').classList.contains('active') && !$('#admin').classList.contains('active');
+}
+function xmSanta(){
+  const s=$('#santa'); if(!s || !XM.built) return;
+  XM.flying=true; XM.dir=-XM.dir;
+  const dur=10500+Math.random()*2500, right=XM.dir>0;
+  s.style.top=(3+Math.random()*7).toFixed(1)+'vh';
+  s.querySelector('.santa-flip').style.transform = right ? 'none' : 'scaleX(-1)';
+  s.style.visibility='visible';
+  const a=s.animate(
+    right ? [{transform:'translateX(-105%)'},{transform:'translateX(100vw)'}]
+          : [{transform:'translateX(100vw)'},{transform:'translateX(-105%)'}],
+    {duration:dur,easing:'linear'});
+  a.onfinish=a.oncancel=()=>{
+    s.style.visibility='hidden'; XM.flying=false;
+    XM.nextSanta=performance.now()+(26+Math.random()*20)*1000;
+  };
+}
+function xmTick(now){
+  XM.raf=0;
+  if(state.theme!=='christmas') return;
+  const vis=xmVisible();
+  if(!vis){
+    XM.wasVisible=false; XM.last=0;
+    XM.tmr=setTimeout(()=>{XM.tmr=0; xmKick();},500);   // idle check only — no drawing while the kiosk is mid-session
+    return;
+  }
+  if(!XM.wasVisible){ XM.wasVisible=true; xmSize(); XM.nextSanta=Math.min(XM.nextSanta||Infinity, now+8000); }
+  const t=now/1000, dt=Math.min(.05, XM.last? t-XM.last : .016); XM.last=t;
+  xmDraw(t,dt);
+  if(!XM.flying && now>XM.nextSanta) xmSanta();
+  XM.raf=requestAnimationFrame(xmTick);
+}
+function xmKick(){
+  if(XM.raf||XM.tmr||state.theme!=='christmas') return;
+  XM.last=0; XM.raf=requestAnimationFrame(xmTick);
+}
+function syncTheme(){
+  const on = state.theme==='christmas';
+  $('#attract').classList.toggle('xmas', on);
+  if(on){
+    xmBuild(); xmSize();
+    if(!XM.nextSanta) XM.nextSanta=performance.now()+5000;
+    xmKick();
+  }else{
+    if(XM.raf){ cancelAnimationFrame(XM.raf); XM.raf=0; }
+    if(XM.tmr){ clearTimeout(XM.tmr); XM.tmr=0; }
+    XM.wasVisible=false; XM.nextSanta=0;
+    const s=$('#santa'); if(s){ s.getAnimations().forEach(a=>a.cancel()); s.style.visibility='hidden'; XM.flying=false; }
+  }
+}
+let xmResizeT=0;
+window.addEventListener('resize',()=>{ clearTimeout(xmResizeT); xmResizeT=setTimeout(()=>{ if(state.theme==='christmas') xmSize(); },200); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) xmKick(); });
 
 /* ---------- admin: PIN ---------- */
 let pinBuf='';
@@ -1803,6 +2057,9 @@ function syncAdmin(){
   refreshStats();
 }
 function syncAttract(){
+  document.querySelectorAll('#seg-theme .seg-btn').forEach(b=>{
+    b.classList.toggle('on', b.dataset.theme===state.theme);
+  });
   document.querySelectorAll('#seg-startmode .seg-btn').forEach(b=>{
     b.classList.toggle('on', b.dataset.startmode===state.startMode);
   });
@@ -1819,6 +2076,9 @@ function syncAttract(){
   $('#brand-img-row').style.display = state.brandType==='image' ? '' : 'none';
   $('#brand-text-row').style.display = state.brandType==='text' ? '' : 'none';
 }
+document.querySelectorAll('#seg-theme .seg-btn').forEach(b=>{
+  b.addEventListener('click',()=>{ state.theme=b.dataset.theme; syncAttract(); syncTheme(); saveState(); });
+});
 document.querySelectorAll('#seg-startmode .seg-btn').forEach(b=>{
   b.addEventListener('click',()=>{ state.startMode=b.dataset.startmode; syncAttract(); saveState(); });
 });
@@ -1937,8 +2197,8 @@ async function startCamTest(){
   stopCamTest();
   try{
     const v = state.cameraId
-      ? { deviceId:state.cameraId, width:{ideal:1280}, height:{ideal:1280} }
-      : { facingMode:'user', width:{ideal:1280}, height:{ideal:1280} };
+      ? { deviceId:state.cameraId, width:{ideal:1920}, height:{ideal:1920} }
+      : { facingMode:'user', width:{ideal:1920}, height:{ideal:1920} };
     camTestStream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
     const vid=$('#cam-test-video');
     vid.srcObject=camTestStream;
